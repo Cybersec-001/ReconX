@@ -539,6 +539,9 @@ def delete_user(user_id):
 
     db.session.delete(user)
     db.session.commit()
+    # their cached scan reports must not outlive the account
+    for report_id in [rid for rid, (owner, _) in scan_reports.items() if owner == user_id]:
+        scan_reports.pop(report_id, None)
     flash(f"User {user.username} deleted")
     return redirect(url_for("admin"))
 
