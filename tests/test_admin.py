@@ -58,7 +58,24 @@ def test_health_reports_ok():
     rx.app.config["TESTING"] = True
     resp = rx.app.test_client().get("/health")
     assert resp.status_code == 200
-    assert resp.get_json()["status"] == "ok"
+    assert resp.get_json() == {"status": "ok", "database": "ok"}
+
+
+def test_health_reports_a_broken_database(monkeypatch):
+    class BrokenQuery:
+        @staticmethod
+        def limit(*_args):
+            raise RuntimeError("database is gone")
+
+    class BrokenUser:
+        query = BrokenQuery()
+
+    # replacing the model (not its query descriptor) avoids touching the app context
+    monkeypatch.setattr(rx, "User", BrokenUser)
+    rx.app.config["TESTING"] = True
+    resp = rx.app.test_client().get("/health")
+    assert resp.status_code == 503
+    assert resp.get_json() == {"status": "degraded", "database": "error"}
 
 
 def test_anonymous_is_sent_to_login(users):
