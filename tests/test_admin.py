@@ -103,3 +103,14 @@ def test_admin_can_delete_a_normal_user(users):
     assert resp.status_code == 302
     with rx.app.app_context():
         assert rx.User.query.get(users["normal"]) is None
+
+
+def test_deleting_a_user_drops_their_cached_reports(users):
+    client = client_as(users["admin"])
+    with rx.app.app_context():
+        rx.scan_reports["keep"] = (users["admin"], {"whois_data": {}})
+        rx.scan_reports["drop"] = (users["normal"], {"whois_data": {}})
+    assert post(client, f"/admin/user/{users['normal']}/delete").status_code == 302
+    assert "drop" not in rx.scan_reports
+    assert "keep" in rx.scan_reports
+    rx.scan_reports.pop("keep", None)
