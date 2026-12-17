@@ -511,7 +511,7 @@ def admin():
         flash("Access denied")
         return redirect(url_for("index"))
 
-    users = User.query.all()
+    users = User.query.order_by(User.id).all()  # oldest first, so the list does not shuffle
     return render_template("admin.html", users=users)
 
 @app.route("/admin/user/<int:user_id>/toggle", methods=["POST"])
