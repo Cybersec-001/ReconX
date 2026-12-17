@@ -94,6 +94,14 @@ class TestTokenRequired:
         assert resp.status_code == 200
         assert resp.get_json() == {"ok": True, "username": "token_test_user"}
 
+    def test_token_for_deactivated_user_rejected(self, user_id):
+        # the fixture keeps an app context open, so use that session
+        app.User.query.get(user_id).is_active = False
+        app.db.session.commit()
+        resp = app.app.test_client().get("/_test_token_ping?token=" + _token(user_id))
+        assert resp.status_code == 401
+        assert resp.get_json()["message"] == "Token is invalid"
+
     def test_token_via_header_accepted(self, user_id):
         resp = app.app.test_client().get("/_test_token_ping",
                                          headers={"X-API-Token": _token(user_id)})
