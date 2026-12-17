@@ -422,8 +422,12 @@ def index():
                                shodan_scan=shodan_scan,
                                subdomains=subdomains,
                                wayback_urls=wayback_urls)
-        except Exception as e:
-            return render_template("index.html", error=f"Error: {str(e)}")
+        except Exception:
+            # The exception text can carry upstream URLs and keys, so it stays in the log.
+            app.logger.exception("Scan failed for %s", domain)
+            return render_template(
+                "index.html",
+                error="The scan could not be completed. Try again in a moment."), 500
 
     return render_template("index.html")
 
@@ -590,8 +594,9 @@ def download_pdf():
             mimetype='application/pdf'
         )
 
-    except Exception as e:
-        flash(f"Error generating PDF: {str(e)}")
+    except Exception:
+        app.logger.exception("PDF report generation failed")
+        flash("Could not generate the PDF report. Try again.")
         return redirect(url_for('index'))
 
 # Bounded temporary report cache. Gunicorn uses one worker on the demo host.
