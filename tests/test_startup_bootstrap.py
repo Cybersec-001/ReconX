@@ -117,4 +117,6 @@ def test_pdf_build_failure_flashes_and_redirects_to_workspace(owner, monkeypatch
     assert resp.headers["Location"].endswith("/workspace")
 
     followed = client.get("/download_pdf", follow_redirects=True)
-    assert b"Error generating PDF" in followed.data
+    assert b"Could not generate the PDF report" in followed.data
+    # the backend message must not reach the page
+    assert b"reportlab blew up" not in followed.data
