@@ -154,7 +154,8 @@ def token_required(f):
         try:
             data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
             current_user = User.query.get(data['user_id'])
-            if current_user is None:
+            # A deactivated account keeps its old token otherwise.
+            if current_user is None or not current_user.is_active:
                 return {'message': 'Token is invalid'}, 401
         except Exception:
             return {'message': 'Token is invalid'}, 401
