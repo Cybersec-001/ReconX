@@ -110,5 +110,7 @@ def test_scan_failure_reraises_as_error_page(user, monkeypatch):
     monkeypatch.setattr(rx, "get_wayback_urls", lambda domain: [])
 
     resp = post_workspace(user)
-    assert resp.status_code == 200
-    assert b"whois backend down" in resp.data
+    assert resp.status_code == 500
+    # the backend message stays in the log, not on the page
+    assert b"whois backend down" not in resp.data
+    assert b"could not be completed" in resp.data
