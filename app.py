@@ -359,7 +359,13 @@ def landing():
 @app.route('/health')
 @limiter.exempt
 def health():
-    return {'status': 'ok'}
+    """Liveness plus a database read, so a broken deploy is visible to uptime checks."""
+    try:
+        User.query.limit(1).all()
+    except Exception:
+        app.logger.exception("Health check could not read the database")
+        return {'status': 'degraded', 'database': 'error'}, 503
+    return {'status': 'ok', 'database': 'ok'}
 
 @app.route('/demo')
 def demo():
