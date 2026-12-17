@@ -522,6 +522,9 @@ def toggle_user(user_id):
         return redirect(url_for("index"))
 
     user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash("You cannot deactivate your own account")
+        return redirect(url_for("admin"))
     if ADMIN_USERNAME and user.username == ADMIN_USERNAME:
         flash("Cannot modify admin user")
         return redirect(url_for("admin"))
@@ -539,6 +542,9 @@ def delete_user(user_id):
         return redirect(url_for("index"))
 
     user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash("You cannot delete your own account")
+        return redirect(url_for("admin"))
     if ADMIN_USERNAME and user.username == ADMIN_USERNAME:
         flash("Cannot delete admin user")
         return redirect(url_for("admin"))
