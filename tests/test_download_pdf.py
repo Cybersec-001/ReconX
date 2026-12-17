@@ -89,3 +89,14 @@ def test_complete_report_downloads_as_a_pdf_attachment(users):
     assert resp.mimetype == "application/pdf"
     assert "recon_x_report.pdf" in resp.headers["Content-Disposition"]
     assert resp.data.startswith(b"%PDF")
+
+
+def test_pdf_build_failure_hides_the_exception_text(users, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("reportlab exploded with key sk_live_SECRET")
+
+    monkeypatch.setattr(rx, "SimpleDocTemplate", boom)
+    rx.scan_reports["r4"] = (users["owner"], dict(FULL_REPORT))
+    resp = client_as(users["owner"], "r4").get("/download_pdf", follow_redirects=True)
+    assert b"sk_live_SECRET" not in resp.data
+    assert b"Could not generate the PDF report" in resp.data
