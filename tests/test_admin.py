@@ -131,3 +131,14 @@ def test_deleting_a_user_drops_their_cached_reports(users):
     assert "drop" not in rx.scan_reports
     assert "keep" in rx.scan_reports
     rx.scan_reports.pop("keep", None)
+
+
+def test_admin_list_is_ordered_by_id(users):
+    client = client_as(users["admin"])
+    resp = client.get("/admin")
+    assert resp.status_code == 200
+    # the fixture creates the admin before the normal user, so ids must ascend
+    body = resp.data.decode()
+    assert body.index(ADMIN) < body.index(NORMAL)
+    again = client.get("/admin").data.decode()
+    assert again == body
