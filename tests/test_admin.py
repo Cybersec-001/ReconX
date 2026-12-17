@@ -142,3 +142,12 @@ def test_admin_list_is_ordered_by_id(users):
     assert body.index(ADMIN) < body.index(NORMAL)
     again = client.get("/admin").data.decode()
     assert again == body
+
+
+def test_admin_cannot_deactivate_or_delete_themselves(users):
+    client = client_as(users["admin"])
+    assert post(client, f"/admin/user/{users['admin']}/toggle").status_code == 302
+    assert is_active(users["admin"]) is True
+    assert post(client, f"/admin/user/{users['admin']}/delete").status_code == 302
+    with rx.app.app_context():
+        assert rx.User.query.get(users["admin"]) is not None
