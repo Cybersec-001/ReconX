@@ -73,3 +73,12 @@ def test_another_account_is_not_locked(user):
     assert attempt(client, "wrong-password-1").status_code == 429
     assert rx._login_locked(USERNAME) is True
     assert rx._login_locked("someone-else") is False
+
+
+def test_expired_entries_are_pruned_when_the_table_is_full(user):
+    rx._login_failures.clear()
+    for i in range(rx.LOGIN_MAX_TRACKED):
+        rx._login_failures[f"stale{i}"] = (0, 1)  # lockout long over
+    rx._register_login_failure("fresh-name")
+    assert len(rx._login_failures) < rx.LOGIN_MAX_TRACKED
+    assert rx._login_failures["fresh-name"][0] == 1
