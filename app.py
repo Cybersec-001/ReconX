@@ -95,6 +95,28 @@ limiter = Limiter(
     default_limits=["200 per day", "50 per hour"]
 )
 
+# Failed logins per username. The limiter above is per IP; this stops one
+# account being guessed from many addresses.
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCKOUT_SECONDS = 300
+_login_failures = {}
+
+
+def _login_locked(username):
+    count, until = _login_failures.get(username, (0, 0))
+    return until > time.time()
+
+
+def _register_login_failure(username):
+    count, _ = _login_failures.get(username, (0, 0))
+    count += 1
+    until = 0
+    if count >= LOGIN_MAX_FAILURES:
+        until = time.time() + LOGIN_LOCKOUT_SECONDS
+        count = 0
+    _login_failures[username] = (count, until)
+
+
 # User Model
 class User(UserMixin, db.Model):
     __tablename__ = 'users'  # Explicitly set table name
@@ -495,12 +517,17 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
+        if username and _login_locked(username):
+            flash('Too many wrong passwords for this account. Try again in a few minutes.')
+            return render_template('login.html'), 429
+
         user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
             if not user.is_active:
                 flash("Your account has been deactivated")
                 return render_template("login.html")
 
+            _login_failures.pop(username, None)
             login_user(user)
             user.last_login = datetime.utcnow()
             db.session.commit()
@@ -515,6 +542,8 @@ def login():
                 return redirect(url_for('admin'))
             return redirect(url_for('index'))
 
+        if username:
+            _register_login_failure(username)
         flash('Invalid username or password')
     return render_template("login.html")
 
