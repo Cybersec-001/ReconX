@@ -1,0 +1,75 @@
+"""Login: repeated wrong passwords lock the account for a while, per username."""
+import os
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key")
+
+import pytest
+
+import app as rx
+
+USERNAME = "lockout_test_user"
+PASSWORD = "correct-horse-1234"
+
+
+@pytest.fixture()
+def user():
+    rx.limiter.reset()
+    rx._login_failures.clear()
+    with rx.app.app_context():
+        existing = rx.User.query.filter_by(username=USERNAME).first()
+        if existing:
+            rx.db.session.delete(existing)
+            rx.db.session.commit()
+        u = rx.User(username=USERNAME)
+        u.set_password(PASSWORD)
+        rx.db.session.add(u)
+        rx.db.session.commit()
+    yield
+    rx._login_failures.clear()
+    with rx.app.app_context():
+        leftover = rx.User.query.filter_by(username=USERNAME).first()
+        if leftover:
+            rx.db.session.delete(leftover)
+            rx.db.session.commit()
+
+
+def make_client():
+    rx.app.config["TESTING"] = True
+    client = rx.app.test_client()
+    with client.session_transaction() as sess:
+        sess["_csrf"] = "lockout-csrf"
+    return client
+
+
+def attempt(client, password):
+    rx.limiter.reset()  # the per-IP limiter would otherwise hide the per-account rule
+    return client.post("/login", data={"username": USERNAME, "password": password,
+                                       "csrf_token": "lockout-csrf"})
+
+
+def test_five_wrong_passwords_lock_the_account(user):
+    client = make_client()
+    for _ in range(rx.LOGIN_MAX_FAILURES):
+        assert attempt(client, "wrong-password-1").status_code == 200
+    locked = attempt(client, PASSWORD)
+    assert locked.status_code == 429
+    assert b"Too many wrong passwords" in locked.data
+
+
+def test_a_good_password_clears_the_count(user):
+    client = make_client()
+    for _ in range(rx.LOGIN_MAX_FAILURES - 1):
+        attempt(client, "wrong-password-1")
+    assert attempt(client, PASSWORD).status_code == 302  # signed in
+    assert rx._login_failures == {}
+    # and the next wrong guess starts from one again, not from the lockout
+    assert attempt(client, "wrong-password-1").status_code == 200
+
+
+def test_another_account_is_not_locked(user):
+    client = make_client()
+    for _ in range(rx.LOGIN_MAX_FAILURES):
+        attempt(client, "wrong-password-1")
+    assert attempt(client, "wrong-password-1").status_code == 429
+    assert rx._login_locked(USERNAME) is True
+    assert rx._login_locked("someone-else") is False
