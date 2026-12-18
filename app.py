@@ -566,6 +566,10 @@ def login():
 @app.route("/logout")
 @login_required
 def logout():
+    # Drop the cached scan report too, so signing out leaves nothing behind
+    # for the next person on this browser.
+    report_id = session.pop('report_id', None)
+    scan_reports.pop(report_id, None)
     logout_user()
     session.pop('token', None)
     return redirect(url_for('login'))
