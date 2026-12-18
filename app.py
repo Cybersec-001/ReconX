@@ -151,9 +151,11 @@ class User(UserMixin, db.Model):
 def load_user(user_id):
     # Flask-Login passes the value returned by User.get_id() (the primary key as a string)
     try:
-        return User.query.get(int(user_id))
+        user = User.query.get(int(user_id))
     except (ValueError, TypeError):
         return None
+    # A deactivated account must not keep browsing on an existing session.
+    return user if user is not None and user.is_active else None
 
 # Create tables if they do not exist (never drop existing data)
 with app.app_context():
