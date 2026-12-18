@@ -47,7 +47,9 @@ def test_shodan_api_error_returns_string(monkeypatch):
         def host(self, ip):
             raise app.shodan.APIError('no information available')
     monkeypatch.setattr(app, 'shodan_api', FakeAPI())
-    assert app.get_shodan_scan('1.2.3.4') == 'Error: no information available'
+    out = app.get_shodan_scan('1.2.3.4')
+    assert out.startswith('Error: lookup failed (ref ')
+    assert 'no information available' not in out
 
 
 def test_censys_success_and_empty(monkeypatch):
@@ -60,7 +62,9 @@ def test_censys_success_and_empty(monkeypatch):
 
 def test_censys_exception_fallback(monkeypatch):
     fake_get(monkeypatch, exc=RuntimeError('timeout'))
-    assert app.get_censys_data('example.com') == 'Censys Error: timeout'
+    out = app.get_censys_data('example.com')
+    assert out.startswith('Censys Error: lookup failed (ref ')
+    assert 'timeout' not in out
 
 
 def test_hibp_status_branches(monkeypatch):
@@ -74,7 +78,9 @@ def test_hibp_status_branches(monkeypatch):
 
 def test_hibp_exception_fallback(monkeypatch):
     fake_get(monkeypatch, exc=RuntimeError('down'))
-    assert app.get_hibp_breaches('a@b.com') == 'HIBP Error: down'
+    out = app.get_hibp_breaches('a@b.com')
+    assert out.startswith('HIBP Error: lookup failed (ref ')
+    assert 'down' not in out
 
 
 def test_crt_subdomains_split_deduped_sorted(monkeypatch):
@@ -101,4 +107,6 @@ def test_virustotal_branches(monkeypatch):
     fake_get(monkeypatch, resp=FakeResp(401))
     assert app.get_virustotal_data('example.com') == 'No VirusTotal data available'
     fake_get(monkeypatch, exc=RuntimeError('nope'))
-    assert app.get_virustotal_data('example.com') == 'VirusTotal Error: nope'
+    out = app.get_virustotal_data('example.com')
+    assert out.startswith('VirusTotal Error: lookup failed (ref ')
+    assert 'nope' not in out
