@@ -63,6 +63,8 @@ app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL', 'sqlite:///use
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.getenv('RENDER') == 'true', MAX_CONTENT_LENGTH=16384)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=1)
+# Off by default: upstream errors can carry URLs and API keys in their text.
+app.config['DEBUG_DETAILS'] = os.getenv('RECONX_DEBUG_DETAILS', 'false').strip().lower() in ('1', 'true', 'yes')
 
 # Initialize extensions
 db = SQLAlchemy(app)
@@ -351,6 +353,20 @@ def get_wayback_urls(domain):
     except Exception as e:
         return "Archive source unavailable or timed out. Try again later."
 
+def log_failure(kind, exc):
+    """Log a failure with a short reference for the user.
+
+    The traceback is written only when RECONX_DEBUG_DETAILS is on, because an
+    upstream error can carry URLs and keys in its message.
+    """
+    reference = secrets.token_hex(4)
+    if app.config.get('DEBUG_DETAILS'):
+        app.logger.exception("%s failed [%s]", kind, reference)
+    else:
+        app.logger.warning("%s failed [%s]: %s", kind, reference, type(exc).__name__)
+    return reference
+
+
 # Routes
 @app.route('/')
 def landing():
@@ -362,8 +378,8 @@ def health():
     """Liveness plus a database read, so a broken deploy is visible to uptime checks."""
     try:
         User.query.limit(1).all()
-    except Exception:
-        app.logger.exception("Health check could not read the database")
+    except Exception as exc:
+        log_failure('health check', exc)
         return {'status': 'degraded', 'database': 'error'}, 503
     return {'status': 'ok', 'database': 'ok'}
 
@@ -429,12 +445,11 @@ def index():
                                shodan_scan=shodan_scan,
                                subdomains=subdomains,
                                wayback_urls=wayback_urls)
-        except Exception:
-            # The exception text can carry upstream URLs and keys, so it stays in the log.
-            app.logger.exception("Scan failed for %s", domain)
+        except Exception as exc:
+            reference = log_failure('scan', exc)
             return render_template(
                 "index.html",
-                error="The scan could not be completed. Try again in a moment."), 500
+                error=f"The scan could not be completed (ref {reference}). Try again in a moment."), 500
 
     return render_template("index.html")
 
@@ -610,8 +625,8 @@ def download_pdf():
             mimetype='application/pdf'
         )
 
-    except Exception:
-        app.logger.exception("PDF report generation failed")
+    except Exception as exc:
+        log_failure('pdf report', exc)
         flash("Could not generate the PDF report. Try again.")
         return redirect(url_for('index'))
 
