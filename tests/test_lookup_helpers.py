@@ -29,7 +29,9 @@ def test_whois_error_returns_error_string(monkeypatch):
     def boom(domain):
         raise RuntimeError('whois backend down')
     monkeypatch.setattr(app.whois, 'whois', boom)
-    assert app.get_whois_data('example.com') == 'Error: whois backend down'
+    out = app.get_whois_data('example.com')
+    assert out.startswith('Error: lookup failed (ref ')
+    assert 'whois backend down' not in out
 
 
 GLOBAL_ADDR = [(2, 1, 6, '', ('93.184.216.34', 443))]
