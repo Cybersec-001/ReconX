@@ -107,7 +107,19 @@ def _login_locked(username):
     return until > time.time()
 
 
+LOGIN_MAX_TRACKED = 500
+
+
+def _prune_login_failures(now=None):
+    """Drop usernames whose lockout has run out, so the dict cannot grow forever."""
+    now = time.time() if now is None else now
+    for name in [n for n, (_, until) in _login_failures.items() if until and until <= now]:
+        _login_failures.pop(name, None)
+
+
 def _register_login_failure(username):
+    if len(_login_failures) >= LOGIN_MAX_TRACKED:
+        _prune_login_failures()
     count, _ = _login_failures.get(username, (0, 0))
     count += 1
     until = 0
