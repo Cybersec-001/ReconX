@@ -542,6 +542,8 @@ def login():
                 return render_template("login.html")
 
             _login_failures.pop(username, None)
+            # PERMANENT_SESSION_LIFETIME only applies to permanent sessions.
+            session.permanent = True
             login_user(user)
             user.last_login = datetime.utcnow()
             db.session.commit()
