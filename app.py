@@ -182,7 +182,7 @@ def get_whois_data(domain):
                 result.append(f"{key}: {value}")
         return '\n'.join(result)
     except Exception as e:
-        return f"Error: {str(e)}"
+        return lookup_failed('whois lookup', e)
 
 # Email Validation
 def validate_email(email):
@@ -266,7 +266,7 @@ def get_shodan_scan(ip):
             'source': 'Shodan indexed intelligence (passive; no packets sent to the target)'
         }
     except shodan.APIError as e:
-        return f"Error: {str(e)}"
+        return lookup_failed('shodan lookup', e)
 
 def get_censys_data(domain):
     """Get domain information from Censys"""
@@ -285,7 +285,7 @@ def get_censys_data(domain):
             return response.json()
         return "No Censys data available"
     except Exception as e:
-        return f"Censys Error: {str(e)}"
+        return lookup_failed('censys lookup', e, 'Censys Error')
 
 def get_hibp_breaches(email):
     """Check if email has been involved in any breaches using HIBP"""
@@ -305,7 +305,7 @@ def get_hibp_breaches(email):
             return "No breaches found"
         return "Unable to check breaches"
     except Exception as e:
-        return f"HIBP Error: {str(e)}"
+        return lookup_failed('hibp lookup', e, 'HIBP Error')
 
 def get_crt_subdomains(domain):
     """Get SSL certificate subdomains from crt.sh"""
@@ -334,7 +334,7 @@ def get_virustotal_data(domain):
             return response.json()
         return "No VirusTotal data available"
     except Exception as e:
-        return f"VirusTotal Error: {str(e)}"
+        return lookup_failed('virustotal lookup', e, 'VirusTotal Error')
 
 def get_wayback_urls(domain):
     """Get historical URLs from Wayback Machine"""
@@ -365,6 +365,12 @@ def log_failure(kind, exc):
     else:
         app.logger.warning("%s failed [%s]: %s", kind, reference, type(exc).__name__)
     return reference
+
+
+def lookup_failed(kind, exc, prefix='Error'):
+    """User-facing text for a failed lookup: a reference, never the upstream message."""
+    reference = log_failure(kind, exc)
+    return f"{prefix}: lookup failed (ref {reference})"
 
 
 # Routes
