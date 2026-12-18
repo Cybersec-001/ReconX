@@ -125,3 +125,17 @@ def test_login_makes_the_session_permanent(client):
     assert resp.status_code == 302
     with client.session_transaction() as sess:
         assert sess.permanent is True
+
+
+def test_logout_drops_the_cached_report(client):
+    make_user("logout-report-user")
+    assert post(client, "/login", username="logout-report-user", password=PW).status_code == 302
+    with rx.app.app_context():
+        uid = rx.User.query.filter_by(username="logout-report-user").first().id
+    rx.scan_reports["logout-report-id"] = (uid, {"whois_data": {"domain": "example.com"}})
+    with client.session_transaction() as sess:
+        sess["report_id"] = "logout-report-id"
+    assert client.get("/logout").status_code == 302
+    assert "logout-report-id" not in rx.scan_reports
+    with client.session_transaction() as sess:
+        assert "report_id" not in sess
