@@ -151,3 +151,12 @@ def test_admin_cannot_deactivate_or_delete_themselves(users):
     assert post(client, f"/admin/user/{users['admin']}/delete").status_code == 302
     with rx.app.app_context():
         assert rx.User.query.get(users["admin"]) is not None
+
+
+def test_deactivated_user_is_not_loaded_from_a_session(users):
+    # Flask-Login reloads the user on every request, so a deactivated account
+    # must stop resolving - otherwise an open browser session keeps working.
+    admin = client_as(users["admin"])
+    assert post(admin, f"/admin/user/{users['normal']}/toggle").status_code == 302
+    assert rx.load_user(users["normal"]) is None
+    assert rx.load_user(users["admin"]) is not None
