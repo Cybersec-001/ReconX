@@ -1,4 +1,5 @@
 """workspace POST: field validation and the scan-success path."""
+import logging
 import os
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
@@ -114,3 +115,51 @@ def test_scan_failure_reraises_as_error_page(user, monkeypatch):
     # the backend message stays in the log, not on the page
     assert b"whois backend down" not in resp.data
     assert b"could not be completed" in resp.data
+
+
+def test_failure_keeps_a_secret_marker_out_of_page_and_log(user, monkeypatch, caplog):
+    marker = "sk_live_MARKER_1234567890"
+
+    def boom(domain):
+        raise RuntimeError(f"upstream rejected key {marker}")
+
+    monkeypatch.setattr(rx, "get_whois_data", boom)
+    monkeypatch.setattr(rx, "validate_email", lambda email: {"valid_format": True})
+    monkeypatch.setattr(rx, "get_website_title", lambda url: "t")
+    monkeypatch.setattr(rx, "get_ip_geolocation", lambda ip: {})
+    monkeypatch.setattr(rx, "get_shodan_scan", lambda ip: {})
+    monkeypatch.setattr(rx, "get_crt_subdomains", lambda domain: [])
+    monkeypatch.setattr(rx, "get_wayback_urls", lambda domain: [])
+
+    with caplog.at_level(logging.DEBUG):
+        resp = post_workspace(user)
+
+    assert resp.status_code == 500
+    assert marker.encode() not in resp.data
+    assert marker not in caplog.text
+    # the safe category is still logged, so the failure is traceable
+    assert "RuntimeError" in caplog.text
+    assert "ref " in resp.data.decode()
+
+
+def test_debug_details_flag_logs_the_traceback(user, monkeypatch, caplog):
+    marker = "sk_live_MARKER_DEBUG_ONLY"
+
+    def boom(domain):
+        raise RuntimeError(f"upstream rejected key {marker}")
+
+    monkeypatch.setattr(rx.app, "config", dict(rx.app.config, DEBUG_DETAILS=True))
+    monkeypatch.setattr(rx, "get_whois_data", boom)
+    monkeypatch.setattr(rx, "validate_email", lambda email: {"valid_format": True})
+    monkeypatch.setattr(rx, "get_website_title", lambda url: "t")
+    monkeypatch.setattr(rx, "get_ip_geolocation", lambda ip: {})
+    monkeypatch.setattr(rx, "get_shodan_scan", lambda ip: {})
+    monkeypatch.setattr(rx, "get_crt_subdomains", lambda domain: [])
+    monkeypatch.setattr(rx, "get_wayback_urls", lambda domain: [])
+
+    with caplog.at_level(logging.DEBUG):
+        resp = post_workspace(user)
+
+    assert resp.status_code == 500
+    assert marker.encode() not in resp.data
+    assert marker in caplog.text
