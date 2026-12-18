@@ -117,3 +117,11 @@ def test_logout_clears_session_token(client):
     assert r.status_code == 302
     with client.session_transaction() as sess:
         assert "token" not in sess
+
+
+def test_login_makes_the_session_permanent(client):
+    make_user("perm-session-user")
+    resp = post(client, "/login", username="perm-session-user", password=PW)
+    assert resp.status_code == 302
+    with client.session_transaction() as sess:
+        assert sess.permanent is True
