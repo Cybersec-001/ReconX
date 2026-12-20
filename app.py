@@ -647,7 +647,10 @@ def download_pdf():
         subdomains = data.get('subdomains')
         wayback_urls = data.get('wayback_urls')
 
-        if not all([whois_data, email_validation, website_title, ip_geolocation, shodan_scan]):
+        # A scan can come back with some sources missing (a lookup failed or was
+        # skipped). Export what we have rather than refusing the whole report.
+        if not any([whois_data, email_validation, website_title, ip_geolocation,
+                    shodan_scan, subdomains, wayback_urls]):
             flash("No scan data available. Please perform a scan first.")
             return redirect(url_for('index'))
 
@@ -664,8 +667,12 @@ def download_pdf():
                 ('Shodan indexed intelligence', shodan_scan), ('Certificate subdomains', subdomains),
                 ('Historical URLs', wayback_urls)]:
             story.append(Paragraph(title, styles['Heading2']))
-            text = json.dumps(value, indent=2, default=str) if isinstance(value, (dict, list)) else str(value)
-            for line in text.splitlines() or ['No data returned.']:
+            if value in (None, {}, [], ''):
+                lines = ['No data returned.']
+            else:
+                text = json.dumps(value, indent=2, default=str) if isinstance(value, (dict, list)) else str(value)
+                lines = text.splitlines() or ['No data returned.']
+            for line in lines:
                 story.append(Paragraph(escape(line), styles['BodyText']))
             story.append(Spacer(1, 14))
         story.append(Paragraph('Only investigate systems you own or have permission to assess. '
