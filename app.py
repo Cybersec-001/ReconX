@@ -694,15 +694,28 @@ def download_pdf():
 
 # Bounded temporary report cache. Gunicorn uses one worker on the demo host.
 scan_reports = {}
+REPORT_TTL_SECONDS = 2 * 60 * 60
+
+
+def prune_scan_reports(now=None):
+    """Drop cached reports nobody is going to download any more."""
+    now = time.time() if now is None else now
+    for report_id, payload in list(scan_reports.items()):
+        stored_at = payload[2] if len(payload) > 2 else now
+        if now - stored_at > REPORT_TTL_SECONDS:
+            scan_reports.pop(report_id, None)
+
+
 def store_results_in_session(whois_data, email_validation, website_title, ip_geolocation, shodan_scan, subdomains, wayback_urls):
     scan_reports.pop(session.get('report_id'), None)
+    prune_scan_reports()
     while len(scan_reports) >= 50:
         scan_reports.pop(next(iter(scan_reports)))
     report_id = secrets.token_urlsafe(24)
     scan_reports[report_id] = (current_user.id, dict(whois_data=whois_data,
         email_validation=email_validation, website_title=website_title,
         ip_geolocation=ip_geolocation, shodan_scan=shodan_scan,
-        subdomains=subdomains, wayback_urls=wayback_urls))
+        subdomains=subdomains, wayback_urls=wayback_urls), time.time())
     session['report_id'] = report_id
 
 if __name__ == "__main__":
