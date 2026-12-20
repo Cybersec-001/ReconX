@@ -94,7 +94,7 @@ def test_successful_scan_renders_results_and_stores_report(user, monkeypatch):
     with client.session_transaction() as sess:
         report_id = sess.get("report_id")
     assert report_id in rx.scan_reports
-    owner_id, report = rx.scan_reports[report_id]
+    owner_id, report, stored_at = rx.scan_reports[report_id]
     assert report["website_title"] == "Example Title"
 
 
