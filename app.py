@@ -103,30 +103,35 @@ _login_failures = {}
 
 
 def _login_locked(username):
-    count, until = _login_failures.get(username, (0, 0))
-    return until > time.time()
+    entry = _login_failures.get(username)
+    return bool(entry) and entry[1] > time.time()
 
 
 LOGIN_MAX_TRACKED = 500
 
 
 def _prune_login_failures(now=None):
-    """Drop usernames whose lockout has run out, so the dict cannot grow forever."""
+    """Forget usernames that are no longer locked or were last seen long ago."""
     now = time.time() if now is None else now
-    for name in [n for n, (_, until) in _login_failures.items() if until and until <= now]:
-        _login_failures.pop(name, None)
+    for name, entry in list(_login_failures.items()):
+        count, until = entry[0], entry[1]
+        last_seen = entry[2] if len(entry) > 2 else now
+        if (until and until <= now) or now - last_seen > LOGIN_LOCKOUT_SECONDS:
+            _login_failures.pop(name, None)
 
 
 def _register_login_failure(username):
     if len(_login_failures) >= LOGIN_MAX_TRACKED:
         _prune_login_failures()
-    count, _ = _login_failures.get(username, (0, 0))
+    now = time.time()
+    entry = _login_failures.get(username)
+    count = entry[0] if entry else 0
     count += 1
     until = 0
     if count >= LOGIN_MAX_FAILURES:
-        until = time.time() + LOGIN_LOCKOUT_SECONDS
+        until = now + LOGIN_LOCKOUT_SECONDS
         count = 0
-    _login_failures[username] = (count, until)
+    _login_failures[username] = (count, until, now)
 
 
 # User Model
