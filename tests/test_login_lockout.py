@@ -82,3 +82,17 @@ def test_expired_entries_are_pruned_when_the_table_is_full(user):
     rx._register_login_failure("fresh-name")
     assert len(rx._login_failures) < rx.LOGIN_MAX_TRACKED
     assert rx._login_failures["fresh-name"][0] == 1
+
+
+def test_stale_failure_counts_are_forgotten(user):
+    # a few wrong guesses followed by silence should not keep the entry forever
+    now = 1_000_000.0
+    rx._login_failures.clear()
+    rx._login_failures["quiet-user"] = (4, 0, now)
+    rx._prune_login_failures(now + rx.LOGIN_LOCKOUT_SECONDS + 1)
+    assert "quiet-user" not in rx._login_failures
+
+    # a fresh count survives
+    rx._login_failures["busy-user"] = (4, 0, now)
+    rx._prune_login_failures(now + 1)
+    assert "busy-user" in rx._login_failures
