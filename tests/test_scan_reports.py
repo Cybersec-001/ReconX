@@ -1,4 +1,6 @@
-"""store_results_in_session: report replacement and the 50-entry cap."""
+"""store_results_in_session: report replacement, the 50-entry cap and the TTL."""
+import time
+
 import pytest
 from flask import session
 
@@ -25,7 +27,7 @@ def test_stores_report_with_owner_and_all_sections():
         store()
         rid = session["report_id"]
     assert rid in rx.scan_reports
-    uid, data = rx.scan_reports[rid]
+    uid, data, stored_at = rx.scan_reports[rid]
     assert uid == 7
     assert set(data) == {
         "whois_data", "email_validation", "website_title", "ip_geolocation",
@@ -51,3 +53,19 @@ def test_store_caps_at_50_evicting_oldest():
     assert len(rx.scan_reports) == 50
     assert "old0" not in rx.scan_reports
     assert "old49" in rx.scan_reports
+
+def test_reports_older_than_the_ttl_are_dropped():
+    now = time.time()
+    rx.scan_reports["stale"] = (7, {}, now - rx.REPORT_TTL_SECONDS - 1)
+    rx.scan_reports["fresh"] = (7, {}, now)
+    rx.prune_scan_reports(now)
+    assert "stale" not in rx.scan_reports
+    assert "fresh" in rx.scan_reports
+
+
+def test_storing_a_report_also_prunes_stale_ones():
+    rx.scan_reports["stale"] = (7, {}, time.time() - rx.REPORT_TTL_SECONDS - 1)
+    with rx.app.test_request_context("/"):
+        store("new")
+    assert "stale" not in rx.scan_reports
+    assert len(rx.scan_reports) == 1
