@@ -74,10 +74,20 @@ def test_another_users_report_is_not_downloadable(users):
     assert resp.headers["Content-Type"] != "application/pdf"
 
 
-def test_incomplete_report_redirects_instead_of_building_a_pdf(users):
+def test_partial_report_still_downloads(users):
+    # one source failing must not cost the researcher the whole report
     partial = dict(FULL_REPORT, shodan_scan=None)
     rx.scan_reports["r2"] = (users["owner"], partial)
     resp = client_as(users["owner"], "r2").get("/download_pdf")
+    assert resp.status_code == 200
+    assert resp.mimetype == "application/pdf"
+    assert resp.data.startswith(b"%PDF")
+
+
+def test_report_with_nothing_in_it_redirects(users):
+    empty = {key: None for key in FULL_REPORT}
+    rx.scan_reports["r5"] = (users["owner"], empty)
+    resp = client_as(users["owner"], "r5").get("/download_pdf")
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/workspace")
 
