@@ -110,3 +110,15 @@ def test_pdf_build_failure_hides_the_exception_text(users, monkeypatch):
     resp = client_as(users["owner"], "r4").get("/download_pdf", follow_redirects=True)
     assert b"sk_live_SECRET" not in resp.data
     assert b"Could not generate the PDF report" in resp.data
+
+
+def test_an_expired_report_is_dropped_instead_of_downloaded(users):
+    import time
+
+    # The cache holds (owner, data, stored_at); a report past its TTL must not
+    # still be downloadable just because nobody scanned again.
+    rx.scan_reports["old"] = (users["owner"], dict(FULL_REPORT),
+                              time.time() - rx.REPORT_TTL_SECONDS - 1)
+    resp = client_as(users["owner"], "old").get("/download_pdf")
+    assert resp.status_code == 302
+    assert "old" not in rx.scan_reports
