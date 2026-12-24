@@ -110,3 +110,17 @@ def test_virustotal_branches(monkeypatch):
     out = app.get_virustotal_data('example.com')
     assert out.startswith('VirusTotal Error: lookup failed (ref ')
     assert 'nope' not in out
+
+
+def test_crt_subdomains_skips_malformed_rows(monkeypatch):
+    # A single bad row used to raise, and the caller then reported the whole
+    # certificate source as unavailable.
+    payload = [
+        {'name_value': 'a.example.com'},
+        {'name_value': None},
+        {'issuer_name': 'row with no name_value'},
+        'not-a-row',
+        {'name_value': 'B.Example.com'},
+    ]
+    fake_get(monkeypatch, resp=FakeResp(200, payload))
+    assert app.get_crt_subdomains('example.com') == ['a.example.com', 'b.example.com']
