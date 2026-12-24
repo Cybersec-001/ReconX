@@ -353,9 +353,15 @@ def get_crt_subdomains(domain):
     try:
         response = requests.get(f'https://crt.sh/?q=%.{domain}&output=json', timeout=10)
         if response.status_code == 200:
-            data = response.json()
-            subdomains = list(set([item['name_value'] for item in data]))
-            return sorted(set(name.strip() for value in subdomains for name in value.splitlines()))[:100]
+            # crt.sh rows are loose: a row can arrive without name_value, or
+            # not be an object at all. One bad row used to lose the whole list.
+            names = set()
+            for item in response.json():
+                value = item.get('name_value') if isinstance(item, dict) else None
+                if not value:
+                    continue
+                names.update(name.strip().lower() for name in str(value).splitlines() if name.strip())
+            return sorted(names)[:100]
         return "No subdomain data available"
     except Exception as e:
         return "Certificate source unavailable or timed out. Try again later."
