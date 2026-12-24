@@ -650,6 +650,9 @@ def download_pdf():
     try:
         # Get all data from session
         report = session.get('report_id')
+        # A cached report stops being useful once its TTL is up, so drop the
+        # expired ones before this request looks its own report up.
+        prune_scan_reports()
         payload = scan_reports.get(report, (None, {}))
         if not payload[0] or payload[0] != current_user.id:
             flash('No report available. Run a new scan.')
