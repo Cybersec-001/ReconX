@@ -124,3 +124,20 @@ def test_crt_subdomains_skips_malformed_rows(monkeypatch):
     ]
     fake_get(monkeypatch, resp=FakeResp(200, payload))
     assert app.get_crt_subdomains('example.com') == ['a.example.com', 'b.example.com']
+
+
+def test_wayback_skips_rows_that_are_too_short(monkeypatch):
+    # The CDX answer is a header row plus one row per capture; a short row used
+    # to raise and lose every URL in the response.
+    payload = [
+        ['urlkey', 'timestamp', 'original'],
+        ['a', '20200101000000', 'http://example.com/a'],
+        ['b', '20200101000000'],
+        ['c', '20200101000000', 'http://example.com/c'],
+        ['d', '20200101000000', 'http://example.com/a'],
+    ]
+    fake_get(monkeypatch, resp=FakeResp(200, payload))
+    assert app.get_wayback_urls('example.com') == ['http://example.com/a', 'http://example.com/c']
+
+    fake_get(monkeypatch, resp=FakeResp(200, {'message': 'not a list'}))
+    assert app.get_wayback_urls('example.com') == 'No Wayback Machine data available'
