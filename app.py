@@ -392,10 +392,14 @@ def get_wayback_urls(domain):
         )
         if response.status_code == 200:
             data = response.json()
-            if len(data) > 1:  # Skip header row
-                urls = list(set([item[2] for item in data[1:]]))
-                return urls[:100]  # Limit to 100 URLs
-            return "No historical URLs found"
+            # A CDX response is a header row followed by one row per capture,
+            # and a row can arrive short. One short row used to raise and lose
+            # every URL in the answer.
+            if not isinstance(data, list):
+                return "No Wayback Machine data available"
+            urls = {row[2] for row in data[1:]
+                    if isinstance(row, (list, tuple)) and len(row) > 2 and row[2]}
+            return sorted(urls)[:100] if urls else "No historical URLs found"
         return "No Wayback Machine data available"
     except Exception as e:
         return "Archive source unavailable or timed out. Try again later."
