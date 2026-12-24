@@ -160,3 +160,16 @@ def test_deactivated_user_is_not_loaded_from_a_session(users):
     assert post(admin, f"/admin/user/{users['normal']}/toggle").status_code == 302
     assert rx.load_user(users["normal"]) is None
     assert rx.load_user(users["admin"]) is not None
+
+
+def test_deleting_a_user_drops_their_cached_report(users, monkeypatch):
+    # The report cache stores (owner_id, data, stored_at). Unpacking it as a
+    # pair used to raise, so deleting a user with a cached scan returned 500.
+    reports = {f"keep-{users['admin']}": (users["admin"], {}, 0.0)}
+    monkeypatch.setattr(rx, "scan_reports", reports)
+    reports[f"gone-{users['normal']}"] = (users["normal"], {}, 0.0)
+
+    client = client_as(users["admin"])
+    assert post(client, f"/admin/user/{users['normal']}/delete").status_code == 302
+    assert f"gone-{users['normal']}" not in rx.scan_reports
+    assert f"keep-{users['admin']}" in rx.scan_reports
