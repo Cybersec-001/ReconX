@@ -141,3 +141,15 @@ def test_wayback_skips_rows_that_are_too_short(monkeypatch):
 
     fake_get(monkeypatch, resp=FakeResp(200, {'message': 'not a list'}))
     assert app.get_wayback_urls('example.com') == 'No Wayback Machine data available'
+
+
+def test_shodan_services_ignore_records_without_a_port(monkeypatch):
+    # A record with no port says nothing about a service; it used to appear as
+    # "None/tcp" in the report.
+    class FakeAPI:
+        def host(self, ip):
+            return {'ip_str': ip, 'data': [{'port': 443}, {'transport': 'tcp'}, {'port': None}],
+                    'ports': [443]}
+    monkeypatch.setattr(app, 'shodan_api', FakeAPI())
+    out = app.get_shodan_scan('1.2.3.4')
+    assert out['services'] == ['443/tcp']
