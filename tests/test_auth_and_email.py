@@ -44,6 +44,11 @@ class TestValidateEmail:
         assert result.startswith("Valid email format")
         assert "does not verify" in result
 
+    def test_a_trailing_newline_is_not_a_valid_address(self):
+        # "$" also matches before a final newline, so "user@example.com\n"
+        # used to come back as a valid format.
+        assert app.validate_email("user@example.com\n") == "Invalid email format."
+
     @pytest.mark.parametrize("email", [
         "no-at-sign",
         "user@",
