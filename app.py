@@ -227,8 +227,10 @@ def get_whois_data(domain):
 
 # Email Validation
 def validate_email(email):
-    pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
-    if re.match(pattern, email):
+    # fullmatch, not match with ^...$: "$" also matches before a trailing
+    # newline, so "user@example.com\n" used to pass as valid.
+    pattern = r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+    if re.fullmatch(pattern, email):
         return "Valid email format. This does not verify mailbox existence or ownership."
     else:
         return "Invalid email format."
