@@ -293,8 +293,10 @@ def get_shodan_scan(ip):
         return "Shodan lookup unavailable: SHODAN_API_KEY is not set."
     try:
         host = shodan_api.host(ip)
+        # A record without a port says nothing about a service; it used to be
+        # rendered as "None/tcp" in the report.
         services = sorted({f"{item.get('port')}/{item.get('transport', 'tcp')}"
-                           for item in host.get('data', [])})
+                           for item in host.get('data', []) if item.get('port')})
         return {
             'ip': host.get('ip_str'),
             'organization': host.get('org'),
