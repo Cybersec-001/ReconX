@@ -281,6 +281,8 @@ def get_ip_geolocation(ip):
     try:
         response = requests.get('https://api.ipinfo.io/lite/' + ip,
             headers={'Authorization': 'Bearer ' + IPINFO_ACCESS_TOKEN}, timeout=8)
+        if response.status_code == 404:
+            return 'IPinfo has no record for this address.'
         if response.status_code == 429:
             return 'IPinfo rate limit reached. Try again later.'
         if response.status_code in (401, 403):
