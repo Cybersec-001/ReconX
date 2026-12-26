@@ -153,3 +153,15 @@ def test_shodan_services_ignore_records_without_a_port(monkeypatch):
     monkeypatch.setattr(app, 'shodan_api', FakeAPI())
     out = app.get_shodan_scan('1.2.3.4')
     assert out['services'] == ['443/tcp']
+
+
+def test_shodan_odd_payload_does_not_take_the_scan_down(monkeypatch):
+    # Every other source degrades to a message; Shodan only caught its own
+    # APIError, so an unexpected shape raised straight out of the scan.
+    class BadAPI:
+        def host(self, ip):
+            return {'data': 'not-a-list'}
+    monkeypatch.setattr(app, 'shodan_api', BadAPI())
+    out = app.get_shodan_scan('1.2.3.4')
+    assert out.startswith('Error: lookup failed (ref ')
+    assert 'not-a-list' not in out
