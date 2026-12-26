@@ -320,6 +320,10 @@ def get_shodan_scan(ip):
         }
     except shodan.APIError as e:
         return lookup_failed('shodan lookup', e)
+    except Exception as e:
+        # An unexpected payload shape must not take the whole scan down; the
+        # other sources degrade to a message, and so does this one.
+        return lookup_failed('shodan lookup', e)
 
 def get_censys_data(domain):
     """Get domain information from Censys"""
