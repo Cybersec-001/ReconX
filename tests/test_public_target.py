@@ -53,3 +53,14 @@ def test_unresolvable_host_raises_valueerror(monkeypatch):
     monkeypatch.setattr(app.socket, "getaddrinfo", fake_dns({}))
     with pytest.raises(ValueError):
         app.public_target("http://does-not-exist.example/")
+
+def test_a_private_address_gives_its_own_reason():
+    # The catch-all line covered both "refused" and "unreachable", so the
+    # reason the URL was turned away never reached the page.
+    assert app.get_website_title("http://127.0.0.1/") == \
+        "Private, local and reserved addresses are not allowed."
+
+
+def test_a_non_standard_port_gives_its_own_reason():
+    assert app.get_website_title("http://example.com:8443/") == \
+        "Only standard web ports are supported."
