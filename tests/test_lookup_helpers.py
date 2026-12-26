@@ -169,3 +169,10 @@ def test_wayback_exception_fallback(monkeypatch):
     monkeypatch.setattr(app.requests, 'get', boom)
     expected = 'Archive source unavailable or timed out. Try again later.'
     assert app.get_wayback_urls('example.com') == expected
+
+
+def test_geolocation_unknown_address(monkeypatch):
+    # A 404 means IPinfo has no record for this address, not that the service
+    # is down: "unavailable" sent the user off to check a token that is fine.
+    _geo_get(monkeypatch, FakeGeoResponse(status=404))
+    assert app.get_ip_geolocation('8.8.8.8') == 'IPinfo has no record for this address.'
