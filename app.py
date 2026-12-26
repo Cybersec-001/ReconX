@@ -251,10 +251,18 @@ def public_target(url):
     return url
 
 def get_website_title(url):
+    if not url.startswith(('http://', 'https://')):
+        url = 'https://' + url
     try:
-        if not url.startswith(('http://', 'https://')):
-            url = 'https://' + url
         public_target(url)
+    except ValueError as exc:
+        # A refused target has a reason worth showing (private address, odd
+        # port, credentials in the URL). A host we cannot resolve keeps the
+        # catch-all line below, which already describes that case.
+        if str(exc) == 'Host could not be resolved.':
+            return 'Website title unavailable. Use a public HTTP/HTTPS URL; private addresses are blocked.'
+        return str(exc)
+    try:
         # Redirects are not followed; every outbound target must be checked.
         with requests.get(url, timeout=5, allow_redirects=False, stream=True) as response:
             response.raise_for_status()
