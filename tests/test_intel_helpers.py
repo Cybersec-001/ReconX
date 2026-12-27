@@ -165,3 +165,15 @@ def test_shodan_odd_payload_does_not_take_the_scan_down(monkeypatch):
     out = app.get_shodan_scan('1.2.3.4')
     assert out.startswith('Error: lookup failed (ref ')
     assert 'not-a-list' not in out
+
+
+def test_crt_subdomains_says_so_when_the_body_is_empty(monkeypatch):
+    # A 200 with nothing usable in it is not a list of zero subdomains: the
+    # page and the PDF both print a message for the other outcomes.
+    fake_get(monkeypatch, resp=FakeResp(200, []))
+    assert app.get_crt_subdomains('example.com') == 'No subdomain data available'
+
+
+def test_crt_subdomains_reports_rate_limiting(monkeypatch):
+    fake_get(monkeypatch, resp=FakeResp(429))
+    assert 'rate limiting' in app.get_crt_subdomains('example.com')
