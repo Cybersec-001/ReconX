@@ -177,3 +177,9 @@ def test_crt_subdomains_says_so_when_the_body_is_empty(monkeypatch):
 def test_crt_subdomains_reports_rate_limiting(monkeypatch):
     fake_get(monkeypatch, resp=FakeResp(429))
     assert 'rate limiting' in app.get_crt_subdomains('example.com')
+
+
+def test_wayback_reports_rate_limiting(monkeypatch):
+    # The CDX endpoint answers 429 under load, which read as "no data".
+    fake_get(monkeypatch, resp=FakeResp(429))
+    assert 'rate limiting' in app.get_wayback_urls('example.com')
