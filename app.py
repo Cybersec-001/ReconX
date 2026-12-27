@@ -379,7 +379,7 @@ def get_crt_subdomains(domain):
                 if not value:
                     continue
                 names.update(name.strip().lower() for name in str(value).splitlines() if name.strip())
-            return sorted(names)[:100]
+            return sorted(names)[:100] or "No subdomain data available"
         return "No subdomain data available"
     except Exception as e:
         return "Certificate source unavailable or timed out. Try again later."
