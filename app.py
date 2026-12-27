@@ -370,6 +370,8 @@ def get_crt_subdomains(domain):
     """Get SSL certificate subdomains from crt.sh"""
     try:
         response = requests.get(f'https://crt.sh/?q=%.{domain}&output=json', timeout=10)
+        if response.status_code == 429:
+            return 'crt.sh is rate limiting; try again in a minute.'
         if response.status_code == 200:
             # crt.sh rows are loose: a row can arrive without name_value, or
             # not be an object at all. One bad row used to lose the whole list.
