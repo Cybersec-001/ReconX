@@ -410,6 +410,8 @@ def get_wayback_urls(domain):
             f'https://web.archive.org/cdx/search/cdx?url=*.{domain}&output=json&collapse=urlkey&limit=100',
             timeout=10
         )
+        if response.status_code == 429:
+            return 'The archive is rate limiting; try again in a minute.'
         if response.status_code == 200:
             data = response.json()
             # A CDX response is a header row followed by one row per capture,
