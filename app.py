@@ -569,8 +569,11 @@ def login():
         password = request.form.get("password", "")
 
         if username and _login_locked(username):
-            flash('Too many wrong passwords for this account. Try again in a few minutes.')
-            return render_template('login.html'), 429
+            # Say how long the wait is, in the page and in Retry-After.
+            until = _login_failures[username][1]
+            wait = max(1, int(until - time.time()) + 1)
+            flash(f'Too many wrong passwords for this account. Try again in {wait} seconds.')
+            return render_template('login.html'), 429, {'Retry-After': str(wait)}
 
         user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
