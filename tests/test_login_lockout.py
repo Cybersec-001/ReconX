@@ -96,3 +96,15 @@ def test_stale_failure_counts_are_forgotten(user):
     rx._login_failures["busy-user"] = (4, 0, now)
     rx._prune_login_failures(now + 1)
     assert "busy-user" in rx._login_failures
+
+
+def test_the_lockout_says_how_long_to_wait(user):
+    # A 429 without Retry-After leaves the browser guessing.
+    client = make_client()
+    for _ in range(5):
+        attempt(client, "wrong-password")
+    locked = attempt(client, PASSWORD)
+    assert locked.status_code == 429
+    header = locked.headers.get("Retry-After")
+    assert header is not None and 0 < int(header) <= 300
+    assert b"seconds" in locked.data
