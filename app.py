@@ -376,7 +376,13 @@ def get_crt_subdomains(domain):
             # crt.sh rows are loose: a row can arrive without name_value, or
             # not be an object at all. One bad row used to lose the whole list.
             names = set()
-            for item in response.json():
+            try:
+                rows = response.json()
+            except ValueError:
+                # crt.sh answers 200 with an HTML error page now and then; that
+                # is an unreadable answer, not an outage.
+                return 'crt.sh sent a reply that could not be read; try again in a minute.'
+            for item in rows:
                 value = item.get('name_value') if isinstance(item, dict) else None
                 if not value:
                     continue
@@ -413,7 +419,12 @@ def get_wayback_urls(domain):
         if response.status_code == 429:
             return 'The archive is rate limiting; try again in a minute.'
         if response.status_code == 200:
-            data = response.json()
+            try:
+                data = response.json()
+            except ValueError:
+                # Same for the archive: a 200 with a page instead of JSON is
+                # an answer we cannot read, not a source that is down.
+                return 'The archive sent a reply that could not be read; try again in a minute.'
             # A CDX response is a header row followed by one row per capture,
             # and a row can arrive short. One short row used to raise and lose
             # every URL in the answer.
