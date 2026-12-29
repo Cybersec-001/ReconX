@@ -494,6 +494,17 @@ def demo():
         subdomains=['www.example.com (illustrative)'],
         wayback_urls=['https://example.com/ (illustrative)'])
 
+def within_scan_budget(deadline, step, *args):
+    """Run one lookup, or skip it once the scan's budget is spent.
+
+    The check is between calls, so a single slow source can still run past
+    the budget; what it stops is seven of them adding up.
+    """
+    if time.monotonic() >= deadline:
+        return 'Skipped: the scan ran out of time. Run it again to retry this source.'
+    return step(*args)
+
+
 @app.route("/workspace", methods=["GET", "POST"])
 @login_required
 @limiter.limit("100 per hour")
@@ -523,13 +534,14 @@ def index():
 
         try:
             # Get all scan results
-            whois_data = get_whois_data(domain)
-            email_validation = validate_email(email)
-            website_title = get_website_title(url)
-            ip_geolocation = get_ip_geolocation(ip)
-            shodan_scan = get_shodan_scan(ip)
-            subdomains = get_crt_subdomains(domain)
-            wayback_urls = get_wayback_urls(domain)
+            deadline = time.monotonic() + SCAN_BUDGET_SECONDS
+            whois_data = within_scan_budget(deadline, get_whois_data, domain)
+            email_validation = within_scan_budget(deadline, validate_email, email)
+            website_title = within_scan_budget(deadline, get_website_title, url)
+            ip_geolocation = within_scan_budget(deadline, get_ip_geolocation, ip)
+            shodan_scan = within_scan_budget(deadline, get_shodan_scan, ip)
+            subdomains = within_scan_budget(deadline, get_crt_subdomains, domain)
+            wayback_urls = within_scan_budget(deadline, get_wayback_urls, domain)
 
             # Store all results in session
             store_results_in_session(
@@ -760,6 +772,10 @@ def download_pdf():
 # Bounded temporary report cache. Gunicorn uses one worker on the demo host.
 scan_reports = {}
 REPORT_TTL_SECONDS = 2 * 60 * 60
+# A scan makes seven external calls, each with its own timeout. Without a
+# budget the page can sit for a minute or more; past this, the sources
+# still to run are skipped and the report says so.
+SCAN_BUDGET_SECONDS = 25
 
 
 def prune_scan_reports(now=None):
