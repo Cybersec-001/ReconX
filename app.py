@@ -85,6 +85,16 @@ def protect_forms():
         if not expected or not secrets.compare_digest(supplied, expected):
             abort(400, 'Form expired. Reload and try again.')
 
+@app.after_request
+def set_security_headers(response):
+    # A browser left to guess a response's type can run a text file as a
+    # script, and another site can frame these pages unless it is told not
+    # to. The admin actions are forms, so a framed click is a real risk.
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'no-referrer')
+    return response
+
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
