@@ -130,10 +130,40 @@ def _prune_login_failures(now=None):
             _login_failures.pop(name, None)
 
 
+def _evict_oldest_login_failures(overflow, now):
+    """Make room when every entry is too recent for the age-based prune.
+
+    Unlocked names go first, oldest attempt first. A locked name is dropped
+    only when nothing else is left, because forgetting a lockout would hand
+    the guesser their attempts back.
+    """
+    if overflow <= 0:
+        return
+
+    def last_seen(entry):
+        return entry[2] if len(entry) > 2 else 0
+
+    unlocked = sorted((item for item in _login_failures.items() if not item[1][1]),
+                      key=lambda item: last_seen(item[1]))
+    for name, _entry in unlocked[:overflow]:
+        _login_failures.pop(name, None)
+        overflow -= 1
+    if overflow <= 0:
+        return
+    locked = sorted((item for item in _login_failures.items() if item[1][1]),
+                    key=lambda item: item[1][1])
+    for name, _entry in locked[:overflow]:
+        _login_failures.pop(name, None)
+
+
 def _register_login_failure(username):
-    if len(_login_failures) >= LOGIN_MAX_TRACKED:
-        _prune_login_failures()
     now = time.time()
+    if username not in _login_failures and len(_login_failures) >= LOGIN_MAX_TRACKED:
+        _prune_login_failures(now)
+        # The prune drops only entries nobody has touched for a while. When the
+        # table is full of recent attempts it is still full, so the cap used to
+        # be no cap at all: make room here.
+        _evict_oldest_login_failures(len(_login_failures) - LOGIN_MAX_TRACKED + 1, now)
     entry = _login_failures.get(username)
     count = entry[0] if entry else 0
     count += 1
