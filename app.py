@@ -280,10 +280,16 @@ def public_target(url):
     parsed = urlparse(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError('Use a public HTTP or HTTPS URL without credentials.')
-    if parsed.port not in (None, 80, 443):
+    try:
+        port = parsed.port
+    except ValueError:
+        # urlparse raises on a port that is not a number, and that message
+        # ('could not be cast to integer') used to reach the person typing.
+        raise ValueError('Only standard web ports are supported.') from None
+    if port not in (None, 80, 443):
         raise ValueError('Only standard web ports are supported.')
     try:
-        addresses = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == 'https' else 80))
+        addresses = socket.getaddrinfo(parsed.hostname, port or (443 if parsed.scheme == 'https' else 80))
     except socket.gaierror:
         raise ValueError('Host could not be resolved.') from None
     if not addresses or any(not ipaddress.ip_address(item[4][0]).is_global for item in addresses):
